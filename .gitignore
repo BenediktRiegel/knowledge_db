@@ -4,3 +4,5 @@ __pycache__/
 incoming/_staging/
 incoming/_failed/
 db/raw/
+# backup exports
+backups/

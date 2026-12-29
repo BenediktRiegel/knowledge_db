@@ -188,3 +188,18 @@ goal confirmed working on a full textbook.
 **Next options:** retire synthetic fixtures (demo23, chen24-sparrow);
 consumer README (search CLI as the LLM interface doc); related-papers NN feature
 (now nearly free over the vec index); lower/adjust skeleton threshold decision.
+
+## D009 — Onboarding docs (2025-12-29)
+
+Repo prepared for fresh-agent onboarding:
+- README.md (new): system overview, repo map, uv quickstart, AI consumer
+  retrieval interface protocol (search -> gloss -> line-span reads), data model
+  invariants, sub-agent delegation pattern incl. all operational gotchas
+  (pi PATH, hetzner extension, baseline-commit discipline).
+- TASKS.md (new): single actionable backlog. Open: T1 fixtures retirement (owner
+  approval pending), T2 related-papers NN, T3 skeleton quality verification,
+  T4 references extraction, T5 snapshot export, T6 staging pruning, T7 title
+  cosmetics. Deferred/contingency: GROBID, multilingual model, batch ingest,
+  citation graph, alias growth. Resolves D008's "consumer README" option.
+- Sweep verified: _failed/ empty, no stray db/raw dirs, _staging 92K, validate
+  70 PASS unchanged, git tree clean before this commit.
