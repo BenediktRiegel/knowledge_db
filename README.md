@@ -28,7 +28,7 @@ Everything under `db/` is the data store: on disk only, NOT git-tracked
 | `scripts/` | validate, ingest, split, rebuild, embed, search |
 | `design/` | proposal_001/002 + briefs B100..B400c (what each agent was asked) |
 | `tests/fixtures/` | synthetic `.tex`+`.bib` pipeline fixture |
-| `logs/` | sub-agent reports + ingest run logs (provenance, git-tracked) |
+| `logs/` | run outputs: sub-agent reports + ingest logs — UNTRACKED (D012) |
 
 ## Commands (uv-managed, python 3.12 pinned)
 
@@ -88,6 +88,7 @@ Main agent designs and verifies; code is implemented by spawned sub-agents
 ```
 tmux new-session -d -s <name> 'pi -p --model z-ai/glm-5.3-flash --thinking low \
   --no-session @design/brief_<ID>.md > logs/<name>_out.txt 2>&1'   # then poll tmux
+# (`mkdir -p logs` first — the dir is untracked, a fresh clone has none)
 ```
 
 Brief template: `design/brief_B400c.md` (context, environment, deliverables,

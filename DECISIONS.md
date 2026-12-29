@@ -251,3 +251,29 @@ flash calls — recoverable waste, to be prevented by the rule below.
    working tree is untouched.
 3. Derived store stays rebuildable + raws archived = the self-healing property
    that made recovery possible. Keep those invariants non-negotiable.
+
+## D012 — Git = code/docs/design only; run outputs purged (2025-12-29)
+
+**Owner directive:** commits may contain code, docs and design decisions — but
+nothing produced by running the code. Supersedes the D008/D009 "logs as
+provenance" tracking.
+
+**Executed:** verified tracked inventory → `logs/*` was the remaining produced-
+by-runs set (13 files: agent reports + ingest logs). Sequence: tar snapshot first
+(backups/prefilter-*.tar.gz, 130M, db+logs), `logs/` added to .gitignore,
+`git rm --cached` untrack (files stay on disk), THEN filter-branch purge of
+`logs/` from all commits + reflog/gc. D011 lesson applied: purge targets must be
+already-untracked so the post-rewrite checkout cannot delete them — all 12
+files survived on disk.
+
+**Verification:** 0 tracked logs files; 0 logs objects anywhere in history;
+8 commits intact (messages preserved, hashes rewritten); worktree clean.
+
+**Kept as authored (classification under the new rule):** tests/fixtures/
+(authored test inputs = code), incoming/.gitkeep + README.md (docs/marker),
+design/briefs (authored intent), everything under docs governance. `db/` was
+already untracked via D010.
+
+**Ops consequence:** fresh clones have no `logs/` dir (mkdir -p before redirect
+outputs — noted in README) and no `db/`; restore paths = db/raw re-ingest or the
+backups/ snapshots; T5 remains the durable fix.
