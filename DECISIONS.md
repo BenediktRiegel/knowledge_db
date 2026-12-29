@@ -277,3 +277,19 @@ already untracked via D010.
 **Ops consequence:** fresh clones have no `logs/` dir (mkdir -p before redirect
 outputs — noted in README) and no `db/`; restore paths = db/raw re-ingest or the
 backups/ snapshots; T5 remains the durable fix.
+
+## D013 — Published to origin/main (2025-12-29)
+
+Remote: github.com:BenediktRiegel/knowledge_db.git. Context: pre-push,
+origin/main held a single GPG-signed root (ca1ce28: LICENSE only, made on
+GitHub). Our twice-rewritten root has the IDENTICAL tree (675166…) and hash
+difference solely from the GPG signature being dropped by filter-branch — so no
+content conflicts existed anywhere; a merge of unrelated histories would have
+created a pointless double-root.
+
+**Executed:** `git push --force-with-lease origin main` (ca1ce28 → 29e2b7a).
+**Verified:** main == origin/main (YES); db/logs objects reachable on remote: 0
+(D012-compliant); commit messages/chain intact.
+
+**Note:** root commit on remote is now unsigned — GPG signatures cannot survive
+history rewrites. Re-signing possible later if desired (user decision).
