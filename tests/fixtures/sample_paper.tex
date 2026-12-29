@@ -1,0 +1,33 @@
+\documentclass{article}
+\title{Sparrow: A Tiny Retrieval Index for Edge Devices}
+\author{Maria Chen and Lukas Weber}
+\begin{document}
+\maketitle
+
+\section{Introduction}
+Edge devices increasingly need semantic search over local document
+collections, but existing vector indexes assume gigabytes of memory.
+We present Sparrow, a compressed retrieval index that fits in under
+16 MB while answering top-10 queries in under 20 ms on a Raspberry Pi 4.
+The work was motivated by offline-first assistants in rural clinics.
+
+\section{Method}
+Sparrow combines product quantization with a learned pruning head.
+Documents are embedded with a distilled 22M-parameter encoder, then
+partitioned into 256 coarse buckets. At query time only three buckets
+are scanned, guided by a lightweight pruning model trained on synthetic
+queries. Re-ranking uses a bigram overlap signal that requires no
+neural compute on device.
+
+\section{Results}
+On the EdgeQA-5k benchmark Sparrow reaches 0.71 recall@10, within 2.1
+points of a full-precision Faiss baseline, at one ninetieth of the
+memory footprint. Latency on Raspberry Pi 4 is 18 ms median for 5k
+documents. Ablations show the pruning head contributes 4.3 of those
+recall points and bucket pruning halves the scan cost.
+
+\section{Conclusion}
+A 16 MB index with 18 ms queries makes semantic retrieval practical on
+classroom and clinic hardware. Future work targets multilingual corpora
+and on-device index updates from user feedback.
+\end{document}

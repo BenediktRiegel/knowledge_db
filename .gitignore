@@ -1,0 +1,6 @@
+db/models/
+.venv/
+__pycache__/
+incoming/_staging/
+incoming/_failed/
+db/raw/

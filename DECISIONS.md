@@ -1,0 +1,157 @@
+# Decision log
+
+## D001 — Thinking-level & delegation strategy (2025-12-28)
+
+**Context:** Goals require storage design (high complexity), token-minimal retrieval
+(pivotal constraint), literature pipeline (medium). Token minimization includes
+reasoning tokens. Corpus target: ~1k papers, scalable beyond.
+
+**Decision:** Hybrid delegation model:
+- Main agent: `low` default, `medium` fallback, spike to `high` only for single-turn
+  pivotal integration decisions.
+- Design exploration: sub-agent via tmux, `glm-5.3` @ thinking `high`.
+- Implementation: sub-agent via tmux, `glm-5.3-flash` @ thinking `low`/`minimal`.
+- Sub-agent briefs must state explicit output budget + constraints
+  (token-minimal retrieval, ~1k papers, scalable).
+- Main agent verifies all sub-agent output before integration.
+
+**Rationale:** Sub-agent briefs are bounded written token costs; exact thinking-level
+control per spawn; avoids expensive `high` reasoning leaking into main-agent trivial
+turns. Matches AGENTS.md outsourcing rule.
+
+**Alternatives rejected:** Main agent at `high` throughout (high reasoning-token burn
+across full context); fixed single level for all tasks (no per-phase optimization).
+
+## D002 — Cross-subject retrieval architecture & storage backend (2025-12-28)
+
+**Context:** Corpus spans heterogeneous subjects. Literal grep cannot route queries
+across vocabularies; LLM-side triage over all `meta.yaml` costs O(corpus) tokens
+(~120k/query at 1k papers). Computing power + storage declared cheap vs LLM tokens.
+
+**Decision:**
+1. Single LLM-facing search surface `scripts/search.py`: facet routing (subject
+taxonomy `subjects.yaml`) + BM25 (SQLite FTS5) + local embeddings (small local model,
+ingest-time only, vectors in `catalog.sqlite` via sqlite-vec) + alias expansion
+(`aliases.yaml`), fused via RRF, top-k compact one-line-per-hit output. LLM never
+reads indexes.
+2. Storage backend: plain POSIX directories stay primary. S3/object storage rejected
+as primary (no partial reads, breaks grep/diff anchors, HTTP hop per read, no
+benefit < ~1M files). Optional deterministic `export.py` snapshot to S3 later.
+3. Open questions resolved: no GROBID in v1 (LLM extraction + validate.py); aliases
+now (necessitated by cross-subject search); related-papers deferred (NN query over
+existing vec index, zero ingest cost).
+4. Estimated spend per targeted cross-subject query: ~0.5–1.3k LLM tokens.
+
+**Rejected:** embeddings-only (fails exact/technical terms, no browse), facet-only
+(vocabulary mismatch), LLM triage (token cost), S3-primary (above), external services
+Postgres/ElasticSearch/hosted-vector-DB (offline constraint).
+
+## D003 — B100 scaffold accepted (glm-5.3-flash @ low, 84s) 2025-12-28
+
+Scaffold + validator implemented per brief, verified independently (re-ran
+`validate.py --all`: 6 PASS / 0 FAIL). Accepted micro-decisions:
+- `validate.py --all` skips dirs starting with `_` (protects `_template/`).
+- Dedup check normalizes titles (whitespace collapse + casefold); silent unless violated.
+- Bibtex check = starts with `@` + contains `title` (case-insensitive).
+- Subjects validated node-by-node against `db/subjects.yaml` tree.
+Example entry `db/papers/2023/demo23-example/` kept as reference + fixture.
+Next: B200 (search stack) and B300 (pipeline) may run in parallel.
+
+## D004 — B200 + B300 accepted; env/pipeline decisions (2025-12-28)
+
+Both agents ran in parallel (`glm-5.3-flash` @ low).
+
+**Environment setup (pre-spawn, by main agent):**
+- Repo-local `.deps/` via `pip install --target` (python3-venv unavailable);
+  scripts self-prepend it to sys.path. Gitignored.
+- Embedding model `BAAI/bge-small-en-v1.5` downloaded once to `db/models/`
+  (fastembed cache_dir, 65 MB, gitignored). fastembed/ONNX chosen over
+  torch/sentence-transformers (RAM/disk budget). No torch on this machine.
+
+**B200 search stack accepted** after independent integrated test: rebuild (FTS5
++ vec tables), embed (paper + section vectors, progress table, --force, RAM-safe
+one-paper batches), search.py - BM25+RRF+cosine, aliases, facets, --deep, graceful
+degradation. sqlite-vec loaded via loadable_path in-process.
+
+**B300 ingest accepted:** scan incoming -> extract (pdftotext/pypdf fallback,
+pandoc/raw-text fallback) -> enrich via nested `pi -p glm-5.3-flash @prompt`
+(YAML-only, retry+repair, failures -> incoming/_failed) -> structure/meta.yaml
++3-tier summary+anchored full.md -> validate -> raw archived to db/raw/<bibkey>/.
+Accepted sub-agent decisions: hetzner provider extension must stay enabled in
+enrich subprocess; consumed .bib side-cars archived with raws; staging replies
+kept in incoming/_staging for audit. Deferred stage: pipeline does NOT touch
+catalog; main agent runs rebuild+embed after ingest (avoids index-ownership races).
+
+**Open items**
+- `chen24-sparrow-tiny-retrieval-index` is a fabricated ingest fixture (2024) —
+  keep as reference or delete at first real-paper batch.
+- Real-PDF smoke test not yet done (only .tex fixture); pypdf fallback untested
+  against a real scientific PDF.
+
+## D005 — uv environment replaces .deps workaround (2025-12-28)
+
+**Context:** `.deps/` + sys.path injection existed because python3-venv/ensurepip was
+broken on this box. uv (pre-installed, 0.14.0) creates venvs without ensurepip.
+
+**Decision:**
+- Standard uv project: `pyproject.toml` + `uv.lock` + `.python-version` (3.12
+  pinned) tracked in repo; runtime deps: fastembed, sqlite-vec, pyyaml, pypdf.
+- `.venv/` gitignored; `.deps/` removed (~230 MB) after migration.
+- Scripts' `.deps` sys.path injection made conditional (catalog_common.py,
+  ingest.py incl. subprocess PYTHONPATH) — no-op now, kept as legacy fallback path.
+- **Canonical invocation**: `uv run python scripts/<x>.py` (uv auto-syncs venv from
+  lock; interpreter = system 3.12).
+
+**Verification:** validate 12/12 PASS, rebuild + vec tables, `embed.py --force` under
+`HF_HUB_OFFLINE=1` (model cache in db/models confirmed offline-sufficient), search
+ranking correct — all through the fresh venv.
+
+## D006 — First real-PDF batch ingested (2025-12-29)
+
+Input: 8 PDFs (7 papers + RLbook2020, 548p). Run 1: 4 built / 4 crashed (two bug
+classes). B310 (glm-5.3-flash): dict-ordering in gloss handling, unsafe .index()
+lookups + tuple unpack fixed; ERROR handler now logs full traceback; pypdf warning
+noise suppressed; 3 selftest regressions added. Runs 2+3: all papers built.
+
+**State:** 10 valid entries (8 real + 2 synthetic fixtures), 60 PASS; catalog rebuilt
+(doc + 19 section vecs); searches verified: semantic paraphrase ("quantum methods to
+speed up sampling" -> montanaro15 first), lexical (jerrum86), facets, aliases.
+meyer22 TLDR/abstract quality checked manually — good.
+
+**Open items (for next design session):**
+(a) sutton18 (book, 548p -> 40k-char cap) is a coarse pseudo-entry — decide book/
+large-doc policy (chapter-level chunked ingestion) instead of ad-hoc.
+(b) PDF section-splitting heuristic thin: most real PDFs yielded doc + 1 section
+vector → `--deep` granularity limited vs .tex fixture. Improve heading heuristics
+(two-column/all-caps layouts) or gloss per chunk.
+(c) 62p survey gloss coverage partial due to same 40k cap as (a).
+
+## D007 — Directory scheme kept; large-doc/chunk policy (2025-12-29)
+
+**P1 — Directory scheme question (`<year>/<authorshort><yy>-<slug>/`): keep.**
+Rules codified:
+- ID immutable after first successful ingest; collisions get -2/-3 suffix; no renames.
+- `<year>/` partition = browsing index only; `meta.yaml: year` authoritative
+  (validator enforces equality at creation).
+- Slug <= 5 hyphenated words.
+- Subject axis deliberately NOT mirrored in tree (papers are multi-subject);
+  facets/search.py SQL owns it.
+- Rationale: self-describing IDs are greppable/memorable and save a meta read for
+  disambiguation; year caps dir size; flat dirs fine to 10k papers.
+
+**P2 — Large-document policy (main agent @ high, per D001):**
+1. No schema fork for books: `meta.type: paper|survey|book` (default paper);
+   chapters serialize as `##` sections of the same full.md.
+2. Sections first-class in catalog: deterministic `sections(paper_id, anchor,
+   line_start, line_end)` (rebuildable from files); search --deep emits `L<ss>-L<ee>`
+   spans -> consumers read exact line ranges (bounded 300–1000-token slices, no new
+   tools).
+3. Enrich sliding windows: 40k chars, 15k overlap, one flash@low call per window;
+   ~550-page book ≈ 6 windows, one-time cost.
+4. Oversized sections (> ~6k chars) auto-chunk ~3k, paragraph-aligned,
+   pseudo-anchors `<slug>#cN`.
+5. PDF heading heuristics reworked: numbered/ALL-CAPS/two-column aware.
+6. Migration: re-ingest all PDF-sourced entries from db/raw originals after B400.
+Implementation split: B400a (split.py, sections table, search spans — no LLM parts),
+B400b (enrich windows, type field, re-ingest run). Worst-case targeted-read budget
+stays in the 0.5–1.5k-token band.
