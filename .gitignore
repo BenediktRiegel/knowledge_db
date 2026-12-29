@@ -5,3 +5,4 @@ incoming/_staging/
 incoming/_failed/
 # backup exports
 backups/
+logs/
