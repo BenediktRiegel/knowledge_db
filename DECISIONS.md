@@ -203,3 +203,25 @@ Repo prepared for fresh-agent onboarding:
   citation graph, alias growth. Resolves D008's "consumer README" option.
 - Sweep verified: _failed/ empty, no stray db/raw dirs, _staging 92K, validate
   70 PASS unchanged, git tree clean before this commit.
+
+## D010 — T1 executed; db/ de-tracked + history purged (2025-12-29)
+
+**Owner directives:** approve T1 (fixture retirement); un-track entire db/
+(new .gitignore entry, subsuming earlier db/models/ + db/raw/ lines); purge db/
+from all commit history.
+
+**T1 executed:** deleted db/papers/2023/demo23-example, db/papers/2024/
+chen24-sparrow-tiny-retrieval-index, db/raw/chen24-sparrow-*; catalog rebuilt:
+8 papers / 860 sections; offline re-embed; validate 8 entries 56 PASS / 0 FAIL;
+smoke queries for retired titles return only real docs.
+
+**Consequence (accepted):** the knowledge base — entries, catalog, taxonomy,
+aliases, template — lives on DISK ONLY; git carries code + governance. T5
+snapshot export is promoted to mandatory backup step.
+
+**New backlog T8:** cosine-always-returns-top-k means empty-result queries
+come back flat/near-uniform ("Sparrow edge devices" scored all 8 papers
+~0.015) — add a relevance floor + explicit "no hits" output in search.py.
+
+**Git:** history rewritten across all commits (filter-branch index-filter
+`git rm -r --cached db`), refs/original + reflog cleared, gc --prune=now.

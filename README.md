@@ -5,14 +5,17 @@ scientific literature with minimal token spend. Retrieval is hierarchical:
 compact search hits -> one-line glosses -> exact line-span reads. Typical
 targeted query: ~0.5-1.5k tokens (vs ~30k for re-reading a full PDF).
 
-Status: v1 operational -- 10 entries (8 real docs incl. a 548-page book,
-2 synthetic fixtures pending retirement, see TASKS T1), 868 section vectors.
+Status: v1 operational -- 8 real entries (incl. a 548-page book; synthetic
+fixtures retired, D010), 860 section vectors.
 
 Authority chain: GOAL.md (goals) -> DECISIONS.md (design log D001-D009,
 append-only; read before changing any design) -> design/ (proposals + agent
 briefs, provenance) -> TASKS.md (open work). Working rules: AGENTS.md.
 
 ## Repo map
+
+Everything under `db/` is the data store: on disk only, NOT git-tracked
+(owner decision D010). Backup path = TASKS T5.
 
 | path | contents |
 |---|---|
