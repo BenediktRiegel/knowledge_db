@@ -155,3 +155,36 @@ Rules codified:
 Implementation split: B400a (split.py, sections table, search spans — no LLM parts),
 B400b (enrich windows, type field, re-ingest run). Worst-case targeted-read budget
 stays in the 0.5–1.5k-token band.
+
+## D008 — B400b/c saga: abort postmortem + P2 amendments (2025-12-29)
+
+**Incident:** B400b agent implemented windowed enrich but its process aborted
+mid-run (provider stream failure), leaving: shape bug (dict-indexed tuples in
+windowed_enrich), all 8 re-ingests in _failed/, a stray non-canonical entry, and a
+stale catalog. Compounding risk: NO git baseline existed to diff against.
+**Mitigations now permanent:** initial commit f828998 created;
+db/raw excluded from git (binaries; on-disk originals are the assets),
+design/briefs/logs tracked as provenance.
+
+**Design amendments (to D007-P2):**
+1. **Skeleton mode:** docs > 200k chars enrich over headings+first-2k per section.
+   The full-window estimate was 10x off in practice: RLbook extracts to 1.57M chars
+   → 63 windows ≈ ~700k LLM tokens for ONE book (violates token economy).
+   Skeleton → 10 windows, one-time. meyer22 (200,548 chars) also hits skeleton mode —
+   acceptable; revisit threshold if survey deep-glosses disappoint.
+2. **Canonical key reuse:** re-ingest must reuse the oldest db/raw/<bibkey> dir's key
+   (first ingest wins). Added after the stray `chen23-quantum-deep-recurrent`
+   (LLM re-picked slug, violating D007-P1 immutability). Stray removed.
+3. **Year pin guard** (from jerrum 2086 slip): extracted year plausible-range check in
+   structure stage
+
+**B400c outcome (verified independently):** 8/8 docs rebuilt under canonical ids
+(RLbook: book type, 603 sections; meyer22 survey 78; montanaro15 29; others 20-57),
+validate 10 entries 70 PASS / 0 FAIL (check h = type), catalog rebuilt, 868 section
+vectors embedded, _failed empty. Deep-search spot check: 'quantum speedup monte
+carlo' → RLbook ch.5 `L5564-L5618` (~55-line read target) — the bounded-slice design
+goal confirmed working on a full textbook.
+
+**Next options:** retire synthetic fixtures (demo23, chen24-sparrow);
+consumer README (search CLI as the LLM interface doc); related-papers NN feature
+(now nearly free over the vec index); lower/adjust skeleton threshold decision.
