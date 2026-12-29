@@ -225,3 +225,29 @@ come back flat/near-uniform ("Sparrow edge devices" scored all 8 papers
 
 **Git:** history rewritten across all commits (filter-branch index-filter
 `git rm -r --cached db`), refs/original + reflog cleared, gc --prune=now.
+
+## D011 — Incident: history purge also deleted working-tree db/ (2025-12-29)
+
+**What happened:** D010's filter-branch rewrite removed db/ from all commits as
+intended — but its final checkout step ALSO deleted the formerly-tracked db/
+files from the working tree. My assumption that --index-filter leaves the
+worktree untouched was wrong for the post-rewrite checkout.
+
+**What survived (by design insurance):** db/raw originals of all 8 docs and
+db/models (both gitignored — checkout does not touch untracked). Lost: the
+formatted entries, catalog, subjects/aliases configs.
+
+**Recovery (~35 min, zero data loss):** configs + _template reconstructed
+verbatim from known formats; all 8 docs re-ingested from db/raw (canonical keys
+auto-reused); catalog rebuilt: 8 papers / 863 sections (sutton18 606, meyer22 78),
+validate 8 entries 56 PASS / 0 FAIL, offline re-embed; signature deep-search
+result reproduced (RLbook ch.5 L5564-L5618). The redundant enrich cost ≈ 34
+flash calls — recoverable waste, to be prevented by the rule below.
+
+**Permanent ops rules:**
+1. Before ANY destructive git op (history rewrites, hard resets): snapshot the
+   data store — `tar czf backups/db-<ts>.tar.gz db/` — until T5 automates it.
+2. filter-branch/any history rewrite implies a checkout: never assume the
+   working tree is untouched.
+3. Derived store stays rebuildable + raws archived = the self-healing property
+   that made recovery possible. Keep those invariants non-negotiable.

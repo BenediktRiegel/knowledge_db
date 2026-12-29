@@ -94,3 +94,7 @@ Brief template: `design/brief_B400c.md` (context, environment, deliverables,
 tests, report budget; <=~500 tokens). Design exploration: glm-5.3 @ high.
 Implementation: glm-5.3-flash @ low/minimal. Verify every result before
 integrating; commit a git baseline every milestone (lesson of D008).
+
+**Ops rule (D011):** before any destructive git operation (history rewrites,
+hard resets), snapshot the data store first:
+`tar czf backups/db-$(date +%s).tar.gz db/` (until T5 automates backups).
